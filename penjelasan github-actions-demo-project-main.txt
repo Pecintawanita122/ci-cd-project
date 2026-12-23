@@ -1,0 +1,68 @@
+name: Test Project # Nama workflow di tab GitHub Actions untuk pengujian PR.
+
+on: # Trigger/pemicu kapan workflow ini berjalan.
+  pull_request: # Dijalankan saat ada Pull Request (buka, update commit, dll.).
+    branches: # Daftar branch target PR yang memicu workflow.
+- main # SALAH INDENTASI: di YAML, `- main` harus di-indent di bawah `branches:` (mis. 4 spasi).
+
+jobs: # Kumpulan pekerjaan (job) yang dijalankan dalam workflow ini.
+  test: # Nama job: test.
+    runs-on: ubuntu-latest # Runner host menggunakan mesin Linux Ubuntu terbaru.
+    container: # Menjalankan job di dalam container Docker.
+      image: node:20 # Menggunakan image Node.js versi 20.
+    steps: # Urutan langkah di dalam job `test`.
+- uses: actions/checkout@v3 # SALAH INDENTASI: `- uses:` harus di-indent di bawah `steps:`. Juga mengambil kode repo.
+        with: # Parameter tambahan untuk action di atas.
+          node-version: 20 # CATATAN: `actions/checkout` tidak punya input `node-version` (itu milik `actions/setup-node`).
+- run: npm ci # Menjalankan instalasi dependensi bersih sesuai package-lock.json.
+- run: npm test # Menjalankan unit/integration test sesuai skrip `test` di package.json.
+- run: npm run build # Melakukan build proyek (biasanya menghasilkan folder dist/ atau build/).
+
+1. Tahap Git & Workflow Awal
+PowerShell
+git add .
+# Menyiapkan (stage) semua file yang baru dibuat/diubah di folder kerja saat ini ke staging area Git.
+
+git commit -m "Add GitHub Actions workflows to .github/workflows"
+# Menyimpan snapshot perubahan ke riwayat commit lokal dengan pesan bahwa file workflow GitHub Actions ditambahkan.
+
+git pull origin main
+# Mengambil perubahan terbaru dari branch main di remote (origin) lalu menggabungkannya (merge) ke branch aktif saat ini.
+
+git checkout main
+# Berpindah ke branch main (catatan: di urutan aslinya ini diletakkan setelah pull; idealnya pindah ke main dulu sebelum pull).
+
+2. Tahap Build Aplikasi Node.js
+PowerShell
+npm install
+# Mengunduh dan menginstal semua dependensi/library yang terdaftar di package.json ke dalam node_modules.
+
+npm run build 
+# Menjalankan skrip "build" di package.json (misalnya Vite/Webpack/TypeScript) untuk menghasilkan output produksi (umumnya ke folder dist/).
+
+3. Tahap Transfer File & Deployment ke EC2
+PowerShell
+scp -i ~/.ssh/aws/development-demo-ga.pem -r dist/* ubuntu@ec2-18-130-254-214.eu-west-2.compute.amazonaws.com: ~/node-app #
+# Menyalin seluruh isi folder dist/ secara rekursif (-r) ke server AWS EC2 menggunakan kunci SSH (.pem).
+# Catatan sintaks: ada spasi ekstra sebelum `~/node-app` yang biasanya bikin scp gagal/ambigu; seharusnya digabung menjadi `...:~/node-app`.
+# Catatan nama file: di sini pakai `development-demo-ga.pem`, sedangkan baris SSH di bawah memakai `deployment-demo-ga.pem` (pastikan pakai key yang benar).
+
+ssh -i ~/.ssh/aws/deployment-
+demo-ga.pem ubuntu@ec2-18-130-254-214.eu-west-2.compute.amazonaws.com #
+# Masuk (remote login) ke terminal server AWS EC2 sebagai user `ubuntu`.
+# Catatan sintaks: nama file `.pem` terpotong enter/baris baru—harus dalam satu baris (atau di-escape dengan benar).
+
+pm2 restart 0 #
+# Di dalam server EC2, me-restart proses aplikasi Node.js dengan ID 0 yang dikelola oleh PM2 agar kode/build baru aktif.
+4. Konfigurasi Secret & Commit Workflow Deploy
+Plaintext
+new repository secret #
+# Catatan langkah di GitHub: menambahkan Repository Secret (misalnya SSH private key, host, user, atau token)
+# di Settings > Secrets and variables > Actions agar workflow GitHub Actions bisa mengakses EC2 dengan aman.
+PowerShell
+git add .
+# Men-stage perubahan file workflow deploy yang baru dibuat/diedit.
+
+git commit -m "Add GitHub Actions Deploy Main Branch"
+# Mencatat commit untuk workflow deployment otomatis saat ada perubahan di branch main.
+Ringkasan Hal yang Perlu Diwaspadai
